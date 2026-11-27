@@ -1,0 +1,13 @@
+{
+  "name": "gymbro",
+  "version": "0.1.0",
+  "description": "Biomedical engineering powered workout engine with a notepad-simple UX",
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/tests/engine.test.ts",
+    "sim": "node src/sim/simulate_lifters.ts"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}
