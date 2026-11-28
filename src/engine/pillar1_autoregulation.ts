@@ -12,6 +12,7 @@
 import { BME_SYNTHESIS_PARAMS, JOURNAL_CONSTANTS } from './constants.ts';
 import type {
   EvaluatedSet,
+  ExerciseDefinition,
   ExperienceLevel,
   LoggedSetInput,
   NextSetRecommendation,
@@ -19,6 +20,22 @@ import type {
   RirCalibrationState,
   TrainingGoal,
 } from './types.ts';
+
+/**
+ * Compute effective biomechanical load in kg.
+ * For bodyweight/calisthenics exercises, combines bodyMassKg * bodyweightLoadFraction + external added load.
+ */
+export function computeEffectiveLoadKg(
+  externalLoadKg: number,
+  exercise?: ExerciseDefinition,
+  bodyMassKg = 75,
+): number {
+  const bwPart =
+    exercise?.bodyweightLoadFraction !== undefined
+      ? bodyMassKg * exercise.bodyweightLoadFraction
+      : 0;
+  return Number(Math.max(0, bwPart + Math.max(0, externalLoadKg)).toFixed(2));
+}
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
@@ -178,7 +195,10 @@ export function evaluateSet(
   calibration: RirCalibrationState,
   referenceE1rmKg?: number,
   referenceRawE1rmKg?: number,
+  exercise?: ExerciseDefinition,
+  bodyMassKg = 75,
 ): { evaluated: EvaluatedSet; updatedCalibration: RirCalibrationState } {
+  const effectiveLoadKg = computeEffectiveLoadKg(input.loadKg, exercise, bodyMassKg);
   const reportedRir =
     input.rir !== undefined
       ? clamp(input.rir, 0, 10)
@@ -197,7 +217,7 @@ export function evaluateSet(
       updatedCalibration = updateRirCalibration(calibration, -reportedRir, 0.8);
     } else if (referenceRawE1rmKg !== undefined && referenceRawE1rmKg > 0) {
       // Compare actual failure reps against reps predicted from user's prior raw (uncalibrated) e1RM
-      const rawPredictedMaxReps = predictedMaxRepsForLoad(referenceRawE1rmKg, input.loadKg);
+      const rawPredictedMaxReps = predictedMaxRepsForLoad(referenceRawE1rmKg, effectiveLoadKg);
       const observedBias = input.reps - rawPredictedMaxReps;
       updatedCalibration = updateRirCalibration(calibration, observedBias, 1.0);
     }
@@ -216,9 +236,9 @@ export function evaluateSet(
     );
   }
 
-  const estimated1RM = Number(estimate1RM(input.loadKg, input.reps + calibratedRir).toFixed(2));
+  const estimated1RM = Number(estimate1RM(effectiveLoadKg, input.reps + calibratedRir).toFixed(2));
   const baseline1RM = Math.max(referenceE1rmKg ?? estimated1RM, estimated1RM, 1);
-  const intensityPct1RM = Number(clamp(input.loadKg / baseline1RM, 0, 1.15).toFixed(3));
+  const intensityPct1RM = Number(clamp(effectiveLoadKg / baseline1RM, 0, 1.15).toFixed(3));
 
   const estimatedVelocityLossPct = estimateVelocityLossPct(
     input.reps,
@@ -239,6 +259,7 @@ export function evaluateSet(
   return {
     evaluated: {
       input,
+      effectiveLoadKg,
       reportedRir,
       calibratedRir,
       estimated1RM,
@@ -257,6 +278,7 @@ export function recommendNextSet(
   readiness: ReadinessOutput,
   loadIncrementKg = 2.5,
   targetRepsOverride?: number,
+  exercise?: ExerciseDefinition,
 ): NextSetRecommendation {
   const last = sessionHistory[sessionHistory.length - 1];
   const first = sessionHistory[0];
@@ -313,13 +335,71 @@ export function recommendNextSet(
     };
   }
 
+  const rirError = last.calibratedRir - targetRir; // positive = set was too easy; negative = too close to failure
+
+  // Home / Bodyweight progression branch (no external plates added -> progress via reps, tempo, or leverage)
+  const isPureBodyweight =
+    exercise?.bodyweightLoadFraction !== undefined && last.input.loadKg === 0;
+
+  if (isPureBodyweight) {
+    if (rirError >= 1.2) {
+      if (last.input.reps >= 16) {
+        const nextStep =
+          exercise.progressionNext ?? 'harder leverage variation or slow 3 s eccentric pause';
+        return {
+          action: 'progress_leverage',
+          recommendedLoadKg: 0,
+          recommendedReps: 10,
+          targetRir,
+          targetVelocityLossRangePct: targetVlRangePct,
+          intraSessionFatiguePct,
+          cue: `Rep ceiling hit (~${last.calibratedRir} RIR) — step up leverage: ${nextStep}.`,
+          rationale:
+            'High-rep bodyweight sets far from failure provide low mechanical tension; increasing leverage or tempo restores hypertrophy and tendon stimulus without machines.',
+        };
+      }
+      const nextReps = last.input.reps + Math.min(3, Math.round(rirError));
+      return {
+        action: 'increase_load',
+        recommendedLoadKg: 0,
+        recommendedReps: nextReps,
+        targetRir,
+        targetVelocityLossRangePct: targetVlRangePct,
+        intraSessionFatiguePct,
+        cue: `+${nextReps - last.input.reps} reps -> BW x ${nextReps} (target ~${targetRir} RIR, or slow to 3 s eccentric).`,
+        rationale: `Calibrated effort was ~${last.calibratedRir} RIR (~${last.estimatedVelocityLossPct}% VL), below your ${goal} sweet spot.`,
+      };
+    }
+    if (rirError <= -1.0 || last.estimatedVelocityLossPct > targetVlRangePct[1] + 5) {
+      const trimmedReps = Math.max(1, adjustedReps - 2);
+      return {
+        action: 'decrease_load',
+        recommendedLoadKg: 0,
+        recommendedReps: trimmedReps,
+        targetRir,
+        targetVelocityLossRangePct: targetVlRangePct,
+        intraSessionFatiguePct,
+        cue: `Trim to BW x ${trimmedReps} to stay inside ${targetVlRangePct[0]}-${targetVlRangePct[1]}% VL.`,
+        rationale: `Last set hit ~${last.estimatedVelocityLossPct}% VL (~${last.calibratedRir} RIR), overshooting your ${goal} fatigue threshold.`,
+      };
+    }
+    return {
+      action: 'hold',
+      recommendedLoadKg: 0,
+      recommendedReps: adjustedReps,
+      targetRir,
+      targetVelocityLossRangePct: targetVlRangePct,
+      intraSessionFatiguePct,
+      cue: `Hold BW x ${adjustedReps} (target ~${targetRir} RIR).`,
+      rationale: `Right inside the ${goal} target zone (~${last.estimatedVelocityLossPct}% VL, ${intraSessionFatiguePct}% session fatigue).`,
+    };
+  }
+
   // Compute ideal load for next set based on latest e1RM, readiness strength multiplier, and target RIR
   const effectiveDailyE1rm = last.estimated1RM * Math.min(1.0, readiness.strengthMultiplier + 0.02);
   const idealLoad = loadForTargetReps(effectiveDailyE1rm, adjustedReps + targetRir);
   const roundedLoad = Math.max(loadIncrementKg, roundToIncrement(idealLoad, loadIncrementKg));
   const loadDiff = roundedLoad - last.input.loadKg;
-
-  const rirError = last.calibratedRir - targetRir; // positive = set was too easy; negative = too close to failure
 
   if (rirError >= 1.2 && loadDiff >= loadIncrementKg) {
     return {

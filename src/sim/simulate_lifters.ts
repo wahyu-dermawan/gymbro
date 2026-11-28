@@ -210,3 +210,108 @@ if (pJumper.alert) {
   console.log('Jumper Alert:       ', pJumper.alert);
   console.log('Preventive Rx:      ', pJumper.preventivePrescription);
 }
+
+// ---------------------------------------------------------------------------
+// SCENARIO 5: Pillar 0 Body-Goal Alignment + 20-Min Consistency Rescue Mode
+// ---------------------------------------------------------------------------
+banner('SCENARIO 5: Pillar 0 Body-Goal Movement Match & Rescue Mode');
+
+const vTaperLifter = new GymBroEngine({
+  id: 'vtaper-long-femur',
+  goal: 'hypertrophy',
+  bodyGoal: 'v_taper_aesthetics',
+  targetDaysPerWeek: 3,
+  experience: 'intermediate',
+  anthropometry: {
+    heightCm: 184,
+    bodyMassKg: 82,
+    torsoCm: 48,
+    femurCm: 46,
+    tibiaCm: 39,
+    armSpanCm: 178,
+    ankleDorsiflexionDeg: 30,
+  },
+});
+
+const sqImpact = vTaperLifter.logNotepadLine('squat 100kg x 8 @8');
+const dlImpact = vTaperLifter.logNotepadLine('deadlift 130kg x 5 @8');
+const latImpact = vTaperLifter.logNotepadLine('lat raise 12kg x 12 @8');
+
+console.table([
+  {
+    Lift: sqImpact.exerciseName,
+    GoalScore: `${sqImpact.movementImpact.goalAlignmentScore}/100`,
+    SFR: sqImpact.movementImpact.stimulusToFatigueRatio,
+    SwapSuggestion: sqImpact.movementImpact.suggestedAlternative ?? 'Keep as-is',
+  },
+  {
+    Lift: dlImpact.exerciseName,
+    GoalScore: `${dlImpact.movementImpact.goalAlignmentScore}/100`,
+    SFR: dlImpact.movementImpact.stimulusToFatigueRatio,
+    SwapSuggestion: dlImpact.movementImpact.suggestedAlternative ?? 'Keep as-is',
+  },
+  {
+    Lift: latImpact.exerciseName,
+    GoalScore: `${latImpact.movementImpact.goalAlignmentScore}/100`,
+    SFR: latImpact.movementImpact.stimulusToFatigueRatio,
+    SwapSuggestion: latImpact.movementImpact.suggestedAlternative ?? 'Keep as-is',
+  },
+]);
+
+// Simulate a busy/low-sleep PM day -> automatic 20-min Rescue Mode
+vTaperLifter.startDay(2, {
+  sleepHours: 4.5,
+  hoursAwake: 14,
+  sessionTimeOfDay: 'PM',
+  sleepLossPattern: 'late_restriction',
+});
+const rescue = vTaperLifter.getState().consistency.rescuePlan;
+console.log('Rescue Mode Triggered:', rescue.triggered, '|', rescue.reason);
+console.log(
+  '20-Min Rescue Plan:',
+  rescue.recommendedMovements
+    .map((m) => `${m.exerciseName} (${m.sets} sets @ RIR ${m.targetRir} -> ${m.targetMuscle})`)
+    .join(' + '),
+);
+
+// ---------------------------------------------------------------------------
+// SCENARIO 6: Zero-Equipment Home Bodyweight Lifter
+// ---------------------------------------------------------------------------
+banner('SCENARIO 6: Zero-Equipment Home Workout (No Machines)');
+
+const homeLifter = new GymBroEngine({
+  id: 'home-calisthenics',
+  goal: 'hypertrophy',
+  bodyGoal: 'v_taper_aesthetics',
+  equipment: 'bodyweight_home',
+  experience: 'novice',
+  anthropometry: {
+    heightCm: 175,
+    bodyMassKg: 75,
+    torsoCm: 51,
+    femurCm: 42,
+    tibiaCm: 39,
+    ankleDorsiflexionDeg: 36,
+  },
+});
+
+const homeLines = [
+  'pushup x 18 @8',
+  'pike pushup x 10 @8',
+  'inverted row x 12 @8',
+  'bss x 12 @8 3s',
+];
+
+for (const line of homeLines) {
+  const res = homeLifter.logNotepadLine(line);
+  console.log(
+    `Home Input: "${line.padEnd(22)}" | EffLoad:${res.evaluatedSet.effectiveLoadKg}kg | e1RM:${res.evaluatedSet.estimated1RM}kg | Goal:${res.movementImpact.goalAlignmentScore}/100 -> ${res.nextSet.cue}`,
+  );
+}
+
+homeLifter.startDay(1, { sleepHours: 7.5, hoursAwake: 6, sessionTimeOfDay: 'PM' }, 20);
+const homeRescue = homeLifter.getState().consistency.rescuePlan;
+console.log(
+  'Home 20-Min Rescue Plan:',
+  homeRescue.recommendedMovements.map((m) => `${m.exerciseName} (${m.sets}x @ RIR ${m.targetRir})`).join(' + '),
+);

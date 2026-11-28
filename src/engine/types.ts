@@ -4,7 +4,25 @@
  */
 
 export type TrainingGoal = 'hypertrophy' | 'strength' | 'power';
+export type BodyGoal =
+  | 'v_taper_aesthetics'
+  | 'balanced_hypertrophy'
+  | 'body_recomp'
+  | 'glute_lower_focus'
+  | 'athletic_strength';
+
+export type MuscleGroup =
+  | 'quads'
+  | 'glutes'
+  | 'hamstrings'
+  | 'chest'
+  | 'lats_back'
+  | 'side_delts'
+  | 'arms'
+  | 'calves';
+
 export type ExperienceLevel = 'novice' | 'intermediate' | 'advanced';
+export type EquipmentProfile = 'full_gym' | 'dumbbells_only' | 'bodyweight_home';
 export type TimeOfDay = 'AM' | 'PM';
 export type SleepLossPattern =
   | 'normal'
@@ -41,6 +59,12 @@ export interface AnthropometryInput {
 export interface UserProfile {
   id: string;
   goal: TrainingGoal;
+  /** Concrete physique / performance goal driving weekly muscle budgets & movement scoring */
+  bodyGoal?: BodyGoal;
+  /** Available training equipment (defaults to 'full_gym') */
+  equipment?: EquipmentProfile;
+  /** Target training days per week for consistency tracking (defaults to 3) */
+  targetDaysPerWeek?: number;
   experience: ExperienceLevel;
   anthropometry: AnthropometryInput;
   /** Preferred weight plate increment in kg (e.g. 2.5 or 1.25) */
@@ -120,8 +144,20 @@ export interface ExerciseDefinition {
   name: string;
   aliases: string[];
   pattern: 'squat' | 'hinge' | 'horizontal_push' | 'vertical_push' | 'pull' | 'isolation';
+  /** Minimum equipment tier required to perform this exercise */
+  equipmentRequired: EquipmentProfile;
+  /** For bodyweight/calisthenics lifts: fraction of bodyMassKg moved (e.g. 0.64 push-up, 1.0 pull-up) */
+  bodyweightLoadFraction?: number;
+  /** True for single-limb movements (high per-limb tension without heavy barbells) */
+  isUnilateral?: boolean;
+  /** Next biomechanical leverage progression when bodyweight reps exceed ceiling */
+  progressionNext?: string;
   /** Relative mechanical stress distribution across tracked tissue sites (0..1) */
   tissueWeights: Partial<Record<TissueSite, number>>;
+  /** Base regional muscle stimulus weights (0..1) before anthropometric lever adjustment */
+  muscleWeights: Partial<Record<MuscleGroup, number>>;
+  /** Systemic/axial fatigue cost per set (1 = low/isolation, 3 = very high/heavy deadlift) */
+  systemicFatigueFactor: number;
   /** Whether squat or hinge anthropometric lever multipliers modulate this exercise */
   anthropometrySensitivity: 'squat' | 'hinge' | 'none';
   /** Default concentric+eccentric time under high tension per rep (seconds) */
@@ -161,6 +197,8 @@ export interface RirCalibrationState {
 
 export interface EvaluatedSet {
   input: LoggedSetInput;
+  /** Effective biomechanical load in kg (external load + bodyMassKg * bodyweightLoadFraction) */
+  effectiveLoadKg: number;
   reportedRir: number;
   calibratedRir: number;
   estimated1RM: number;
@@ -173,7 +211,7 @@ export interface EvaluatedSet {
 }
 
 export interface NextSetRecommendation {
-  action: 'increase_load' | 'hold' | 'decrease_load' | 'stop_exercise';
+  action: 'increase_load' | 'hold' | 'decrease_load' | 'progress_leverage' | 'stop_exercise';
   recommendedLoadKg: number;
   recommendedReps: number;
   targetRir: number;
@@ -207,6 +245,70 @@ export interface TissueSiteState {
   preventivePrescription: string | null;
 }
 
+export interface BodyGoalProfile {
+  id: BodyGoal;
+  label: string;
+  primaryTrainingGoal: TrainingGoal;
+  /** Target weekly effective stimulating sets per muscle group */
+  weeklyTargetSets: Record<MuscleGroup, number>;
+  /** Minimum maintenance sets/wk (Rescue Mode floor to keep muscle & momentum) */
+  minEffectiveWeeklySets: number;
+  priorityMuscles: MuscleGroup[];
+  summary: string;
+}
+
+export interface MovementGoalImpact {
+  exerciseId: string;
+  exerciseName: string;
+  bodyGoal: BodyGoal;
+  /** Anthropometry-adjusted muscle contribution weights (0..1) */
+  adjustedMuscleWeights: Partial<Record<MuscleGroup, number>>;
+  /** 0-100 alignment score for this user's body goal AND skeleton */
+  goalAlignmentScore: number;
+  stimulusToFatigueRatio: number;
+  /** Plain-English explanation of how this lift impacts the user's body goal */
+  insight: string;
+  /** Optional better-aligned alternative for this user's build & goal */
+  suggestedAlternative: string | null;
+}
+
+export interface MuscleProgress {
+  muscle: MuscleGroup;
+  completedEffectiveSets: number;
+  targetWeeklySets: number;
+  remainingSets: number;
+  progressPct: number;
+  isPriority: boolean;
+}
+
+export interface RescueWorkoutPlan {
+  triggered: boolean;
+  reason: string;
+  estimatedMinutes: number;
+  recommendedMovements: Array<{
+    exerciseId: string;
+    exerciseName: string;
+    targetMuscle: MuscleGroup;
+    sets: number;
+    targetRir: number;
+  }>;
+}
+
+export interface ConsistencyState {
+  bodyGoal: BodyGoal;
+  targetDaysPerWeek: number;
+  /** Distinct day indices logged in the current 7-day rolling week */
+  daysLoggedThisWeek: number[];
+  /** Effective stimulating sets accumulated per muscle in the current 7-day window */
+  weeklyEffectiveSets: Record<MuscleGroup, number>;
+  /** Consecutive weeks hitting >= 2 sessions (or Rescue Mode) */
+  weeklyStreakCount: number;
+  /** Overall priority-muscle completion % (0..100) */
+  overallGoalCompletionPct: number;
+  muscleProgress: MuscleProgress[];
+  rescuePlan: RescueWorkoutPlan;
+}
+
 export interface EngineState {
   profile: UserProfile;
   anthropometryProfile: AnthropometryProfile;
@@ -215,6 +317,8 @@ export interface EngineState {
   exerciseE1rm: Record<string, number>;
   /** Per-structure tendon & joint load state */
   tissues: Record<TissueSite, TissueSiteState>;
+  /** Pillar 0: Body-goal weekly stimulus & consistency tracker */
+  consistency: ConsistencyState;
   /** Last simulated/processed day index */
   currentDay: number;
   /** Current workout session readiness */

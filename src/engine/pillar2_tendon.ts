@@ -15,6 +15,7 @@
 import { BME_SYNTHESIS_PARAMS, JOURNAL_CONSTANTS } from './constants.ts';
 import type {
   AnthropometryProfile,
+  EquipmentProfile,
   EvaluatedSet,
   ExerciseDefinition,
   TissueSite,
@@ -161,8 +162,14 @@ function formatSiteName(site: TissueSite): string {
 export function advanceTissueDay(
   tissues: Record<TissueSite, TissueSiteState>,
   daysElapsed = 1,
+  equipment: EquipmentProfile = 'full_gym',
 ): Record<TissueSite, TissueSiteState> {
   if (daysElapsed <= 0) return tissues;
+
+  const tendonProtocol =
+    equipment === 'bodyweight_home'
+      ? '5 sets x 4 unilateral slow/isometric reps (e.g., Single-Leg Wall Sit / Split-Squat Hold or Single-Leg Calf Raise) with 3 s sustained high-strain hold (zero-machine Mersmann et al., 2017 adaptation)'
+      : JOURNAL_CONSTANTS.TENDON_PREVENTIVE_PROTOCOL;
 
   const next = {} as Record<TissueSite, TissueSiteState>;
 
@@ -212,13 +219,13 @@ export function advanceTissueDay(
       riskLevel = 'high';
       if (isTendonSite && imbalanceIndex >= BME_SYNTHESIS_PARAMS.IMBALANCE_HIGH_THRESHOLD) {
         alert = `${siteLabel}: High muscle-tendon imbalance (${imbalanceIndex}x) — muscle force demand is outpacing slow tendon stiffness adaptation.`;
-        preventivePrescription = JOURNAL_CONSTANTS.TENDON_PREVENTIVE_PROTOCOL;
+        preventivePrescription = tendonProtocol;
       } else {
         alert = `${siteLabel}: High acute mechanical load spike (ACWR ${acwr}x) — deload volume or slow lifting tempo to trim peak joint loads.`;
         preventivePrescription =
           site === 'lumbar_l4_s1'
             ? 'Reduce axial loading volume 25-30% this week and use slower controlled tempo (von Arx et al., 2021).'
-            : JOURNAL_CONSTANTS.TENDON_PREVENTIVE_PROTOCOL;
+            : tendonProtocol;
       }
     } else if (
       (isTendonSite && imbalanceIndex >= BME_SYNTHESIS_PARAMS.IMBALANCE_CAUTION_THRESHOLD) ||
@@ -227,7 +234,7 @@ export function advanceTissueDay(
       riskLevel = 'caution';
       if (isTendonSite && imbalanceIndex >= BME_SYNTHESIS_PARAMS.IMBALANCE_CAUTION_THRESHOLD) {
         alert = `${siteLabel}: Tendon adaptation lagging muscle demand (${imbalanceIndex}x) — add heavy slow tension (>70% 1RM, 3s holds) before pushing peak loads further.`;
-        preventivePrescription = JOURNAL_CONSTANTS.TENDON_PREVENTIVE_PROTOCOL;
+        preventivePrescription = tendonProtocol;
       } else {
         alert = `${siteLabel}: Elevated acute load ratio (ACWR ${acwr}x) — hold volume steady for 5-7 days.`;
       }

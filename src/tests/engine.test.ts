@@ -249,3 +249,102 @@ describe('Pillar 2 + Coupled Engine: Tendon Imbalance & Notepad Logging', () => 
     assert.ok(patellarBallistic.preventivePrescription?.includes('85-90% MVC'));
   });
 });
+
+describe('Pillar 0: Body Goals, Movement-to-Goal Impact & Consistency Engine', () => {
+  it('detects quad-to-glute shift for long-femur squatter and suggests higher-ROI swap', () => {
+    const longFemurEngine = new GymBroEngine({
+      ...AVG_PROFILE,
+      id: 'long-femur-goal',
+      bodyGoal: 'balanced_hypertrophy',
+      anthropometry: {
+        heightCm: 184,
+        bodyMassKg: 82,
+        torsoCm: 48,
+        femurCm: 46,
+        tibiaCm: 39,
+        armSpanCm: 178,
+        ankleDorsiflexionDeg: 30,
+      },
+    });
+
+    const squatRes = longFemurEngine.logNotepadLine('squat 100kg x 8 @8');
+    assert.ok(squatRes.movementImpact.suggestedAlternative?.includes('Safety-Bar'));
+    assert.ok(
+      (squatRes.movementImpact.adjustedMuscleWeights.quads ?? 1) <
+        (squatRes.movementImpact.adjustedMuscleWeights.glutes ?? 0),
+    );
+  });
+
+  it('tracks weekly body-goal progress, increments streaks, and triggers 20-min Rescue Mode on tired/busy days', () => {
+    const engine = new GymBroEngine({
+      ...AVG_PROFILE,
+      id: 'v-taper-user',
+      bodyGoal: 'v_taper_aesthetics',
+      targetDaysPerWeek: 3,
+    });
+
+    // Day 1 & Day 3 in Week 0: log V-taper priority lifts
+    engine.startDay(1, { sleepHours: 8, hoursAwake: 5, sessionTimeOfDay: 'AM' });
+    engine.logNotepadLine('lat raise 12kg x 12 @8');
+    engine.logNotepadLine('pulldown 70kg x 10 @8');
+
+    engine.startDay(3, { sleepHours: 7.5, hoursAwake: 6, sessionTimeOfDay: 'AM' });
+    const res = engine.logNotepadLine('incline 60kg x 10 @8');
+    assert.ok(res.consistency.overallGoalCompletionPct > 0);
+    assert.equal(res.consistency.daysLoggedThisWeek.length, 2);
+
+    // Week 1, Day 8: Low sleep PM -> Rescue Mode should auto-trigger AND Week 0 streak should increment to 1
+    engine.startDay(8, {
+      sleepHours: 4.5,
+      hoursAwake: 14,
+      sessionTimeOfDay: 'PM',
+      sleepLossPattern: 'late_restriction',
+    });
+    const state = engine.getState();
+    assert.equal(state.consistency.weeklyStreakCount, 1);
+    assert.equal(state.consistency.rescuePlan.triggered, true);
+    assert.equal(state.consistency.rescuePlan.estimatedMinutes, 20);
+    assert.equal(state.consistency.rescuePlan.recommendedMovements.length, 3);
+  });
+
+  it('supports zero-equipment home bodyweight workouts with BW load fractions, leverage progression, and home-only Rescue Mode', () => {
+    const pBw = parseNotepadLine('pushup x 18 @8');
+    assert.equal(pBw.ok, true);
+    if (pBw.ok) {
+      assert.equal(pBw.set.exerciseId, 'push_up');
+      assert.equal(pBw.set.loadKg, 0);
+      assert.equal(pBw.set.reps, 18);
+    }
+
+    const pWeightedBw = parseNotepadLine('pushup +10kg x 12 @8');
+    assert.equal(pWeightedBw.ok, true);
+    if (pWeightedBw.ok) {
+      assert.equal(pWeightedBw.set.exerciseId, 'push_up');
+      assert.equal(pWeightedBw.set.loadKg, 10);
+    }
+
+    const homeEngine = new GymBroEngine({
+      ...AVG_PROFILE,
+      id: 'home-bw',
+      experience: 'novice',
+      bodyGoal: 'v_taper_aesthetics',
+      equipment: 'bodyweight_home',
+    });
+
+    // Novice logs pushup x 18 @8 -> effectiveLoad = 76 * 0.64 = 48.64 kg, calibratedRir ~4.5 -> rep ceiling hit -> progress_leverage!
+    const res = homeEngine.logNotepadLine('pushup x 18 @8');
+    assert.ok(res.evaluatedSet.effectiveLoadKg > 45);
+    assert.ok(res.evaluatedSet.estimated1RM > 60);
+    assert.equal(res.nextSet.action, 'progress_leverage');
+    assert.ok(res.nextSet.cue.includes('Decline Push-Up'));
+
+    // Trigger Rescue Mode (busy 20 min) -> must only recommend bodyweight_home exercises (no cables/machines!)
+    homeEngine.startDay(1, { sleepHours: 7.5, hoursAwake: 6, sessionTimeOfDay: 'AM' }, 20);
+    const rescue = homeEngine.getState().consistency.rescuePlan;
+    assert.equal(rescue.triggered, true);
+    assert.ok(rescue.reason.includes('zero-equipment home'));
+    const ids = rescue.recommendedMovements.map((m) => m.exerciseId);
+    assert.ok(ids.includes('pike_push_up') || ids.includes('inverted_row') || ids.includes('push_up'));
+    assert.ok(!ids.includes('safety_bar_squat') && !ids.includes('lateral_raise'));
+  });
+});

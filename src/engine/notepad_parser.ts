@@ -1,11 +1,13 @@
 /**
  * Zero-friction Notepad Parser
- * Parses natural gym shorthand like:
+ * Supports both weighted gym sets and zero-equipment home bodyweight shorthand:
  *   "squat 100kg x 6 @8"
  *   "bench 80x8 rir 2"
- *   "rdl 110 x 10 @7.5 3s"
- *   "sumo 140x5 @10 fail"
- * into structured LoggedSetInput objects.
+ *   "rdl 225lb x 8 rir 2 3s"
+ *   "pushup x 18 @8"
+ *   "bw pushup x 15 rir 2"
+ *   "pushup +10kg x 12 @8"
+ *   "bss x 12 @8 3s"
  */
 
 import { resolveExercise } from './exercises.ts';
@@ -31,18 +33,43 @@ export function parseNotepadLine(
     return { ok: false, error: 'Empty line.' };
   }
 
-  // Match "<optional exercise> <load>[kg|lb] x <reps> <optional modifiers>"
-  const setPattern =
-    /^(?<ex>[a-zA-Z\s\-/]+?)?\s*(?<load>\d+(?:\.\d+)?)\s*(?<unit>kg|lbs|lb)?\s*[x×*]\s*(?<reps>\d+)(?<rest>.*)$/i;
-  const match = trimmed.match(setPattern);
-  if (!match?.groups) {
-    return {
-      ok: false,
-      error: `Could not parse "${trimmed}". Expected format like "squat 100kg x 6 @8".`,
-    };
+  // Pattern 1: Weighted or loaded-bodyweight ("squat 100kg x 6 @8", "pushup +10kg x 12 @8", "70kg x 8 @8")
+  const weightedPattern =
+    /^(?<ex>[a-zA-Z\s\-/]+?)?\s*\+?\s*(?<load>\d+(?:\.\d+)?)\s*(?<unit>kg|lbs|lb)?\s*[x×*]\s*(?<reps>\d+)(?<rest>.*)$/i;
+
+  // Pattern 2: Pure bodyweight ("pushup x 18 @8", "bw bss x 12 rir 2 3s", "bw x 15 @8")
+  const bodyweightPattern =
+    /^(?<ex>[a-zA-Z\s\-/]+?)\s*(?:bw\s*)?[x×*]\s*(?<reps>\d+)(?<rest>.*)$/i;
+
+  let rawEx = '';
+  let loadKg = 0;
+  let reps = 0;
+  let restText = '';
+
+  const wMatch = trimmed.match(weightedPattern);
+  if (wMatch?.groups) {
+    rawEx = (wMatch.groups['ex'] ?? '').replace(/\bbw\b/i, '').trim();
+    loadKg = Number(wMatch.groups['load']);
+    const unit = (wMatch.groups['unit'] ?? 'kg').toLowerCase();
+    if (unit === 'lb' || unit === 'lbs') {
+      loadKg = Number((loadKg * 0.45359237).toFixed(2));
+    }
+    reps = Number(wMatch.groups['reps']);
+    restText = (wMatch.groups['rest'] ?? '').trim();
+  } else {
+    const bwMatch = trimmed.match(bodyweightPattern);
+    if (!bwMatch?.groups) {
+      return {
+        ok: false,
+        error: `Could not parse "${trimmed}". Expected format like "squat 100kg x 6 @8" or "pushup x 18 @8".`,
+      };
+    }
+    rawEx = (bwMatch.groups['ex'] ?? '').replace(/\bbw\b/i, '').trim();
+    loadKg = 0;
+    reps = Number(bwMatch.groups['reps']);
+    restText = (bwMatch.groups['rest'] ?? '').trim();
   }
 
-  const rawEx = (match.groups['ex'] ?? '').trim();
   const exercise = rawEx
     ? resolveExercise(rawEx)
     : fallbackExerciseId
@@ -57,15 +84,6 @@ export function parseNotepadLine(
         : 'No exercise specified and no active exercise context.',
     };
   }
-
-  let loadKg = Number(match.groups['load']);
-  const unit = (match.groups['unit'] ?? 'kg').toLowerCase();
-  if (unit === 'lb' || unit === 'lbs') {
-    loadKg = Number((loadKg * 0.45359237).toFixed(2));
-  }
-
-  const reps = Number(match.groups['reps']);
-  const restText = (match.groups['rest'] ?? '').trim();
 
   let rpe: number | undefined;
   let rir: number | undefined;
