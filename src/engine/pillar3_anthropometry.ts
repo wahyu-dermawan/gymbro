@@ -86,6 +86,102 @@ function solveSagittalSquat(
   };
 }
 
+export type SquatFeel = 'forward_lean' | 'balanced' | 'upright';
+
+/**
+ * Zero-tape-measure anthropometry mapper: converts a 1-tap relatable gym question
+ * ("How do regular squats feel for you?") into realistic segment proportions so
+ * everyday users never have to touch a tape measure while still getting Pillar 3 smart swaps.
+ */
+export function anthropometryFromFeel(
+  feel: SquatFeel,
+  heightCm = 175,
+  bodyMassKg = 75,
+): AnthropometryInput {
+  const h = clamp(heightCm, 140, 220);
+  if (feel === 'forward_lean') {
+    return {
+      heightCm: h,
+      torsoCm: Number((h * 0.27).toFixed(1)),
+      femurCm: Number((h * 0.275).toFixed(1)),
+      tibiaCm: Number((h * 0.215).toFixed(1)),
+      armSpanCm: Number((h * 0.985).toFixed(1)),
+      ankleDorsiflexionDeg: 32,
+      bodyMassKg,
+    };
+  }
+  if (feel === 'upright') {
+    return {
+      heightCm: h,
+      torsoCm: Number((h * 0.325).toFixed(1)),
+      femurCm: Number((h * 0.215).toFixed(1)),
+      tibiaCm: Number((h * 0.23).toFixed(1)),
+      armSpanCm: Number((h * 1.02).toFixed(1)),
+      ankleDorsiflexionDeg: 42,
+      bodyMassKg,
+    };
+  }
+  return {
+    heightCm: h,
+    torsoCm: Number((h * 0.295).toFixed(1)),
+    femurCm: Number((h * 0.235).toFixed(1)),
+    tibiaCm: Number((h * 0.222).toFixed(1)),
+    armSpanCm: h,
+    ankleDorsiflexionDeg: 38,
+    bodyMassKg,
+  };
+}
+
+export interface SquatPose {
+  tibiaCm: number;
+  torsoCm: number;
+  usableAnkleDeg: number;
+  kneeMomentArmCm: number;
+  hipMomentArmCm: number;
+  trunkLeanDeg: number;
+  barTorsoFraction: number;
+  stance: SquatStance;
+  barPlacement: SquatBarPlacement;
+  hipToKneeRatio: number;
+}
+
+/**
+ * Returns deterministic 2D sagittal squat geometry for optional "Science / Engineering View"
+ * overlays so UI components never duplicate biomechanical equations.
+ */
+export function getSquatPose(input: AnthropometryInput): SquatPose {
+  const profile = analyzeAnthropometry(input);
+  const ankleDeg = input.ankleDorsiflexionDeg ?? 38;
+  const usableAnkleDeg = clamp(ankleDeg, 18, 48);
+  const chosen = solveSagittalSquat(
+    input.torsoCm,
+    input.femurCm,
+    input.tibiaCm,
+    ankleDeg,
+    profile.squat.recommendedStance,
+    profile.squat.recommendedBarPlacement,
+  );
+  const barTorsoFraction =
+    profile.squat.recommendedBarPlacement === 'low_bar'
+      ? 0.8
+      : profile.squat.recommendedBarPlacement === 'high_bar'
+        ? 0.92
+        : 0.96;
+
+  return {
+    tibiaCm: input.tibiaCm,
+    torsoCm: input.torsoCm,
+    usableAnkleDeg,
+    kneeMomentArmCm: Number(chosen.kneeMomentArmCm.toFixed(1)),
+    hipMomentArmCm: Number(chosen.hipMomentArmCm.toFixed(1)),
+    trunkLeanDeg: Number(chosen.trunkLeanDeg.toFixed(1)),
+    barTorsoFraction,
+    stance: profile.squat.recommendedStance,
+    barPlacement: profile.squat.recommendedBarPlacement,
+    hipToKneeRatio: Number(chosen.hipToKneeRatio.toFixed(2)),
+  };
+}
+
 export function analyzeAnthropometry(input: AnthropometryInput): AnthropometryProfile {
   const armSpanCm = input.armSpanCm ?? input.heightCm;
   const ankleDeg = input.ankleDorsiflexionDeg ?? 38;

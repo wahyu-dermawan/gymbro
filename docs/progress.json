@@ -1,0 +1,14 @@
+{
+  "completedStepIds": [
+    "pre-engine",
+    "pre-skills",
+    "pre-stitch",
+    "pre-threads",
+    "pre-lit"
+  ],
+  "creditsStatus": {
+    "microsoft": "not_started",
+    "aws": "not_started",
+    "google": "not_started"
+  }
+}

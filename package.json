@@ -1,13 +1,37 @@
 {
   "name": "gymbro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Biomedical engineering powered workout engine with a notepad-simple UX",
   "type": "module",
   "scripts": {
-    "test": "node --test src/tests/engine.test.ts",
-    "sim": "node src/sim/simulate_lifters.ts"
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node --test src/tests/engine.test.ts src/tests/blueprint_api.test.ts",
+    "sim": "node src/sim/simulate_lifters.ts",
+    "monitor": "node src/monitor/server.ts"
   },
   "engines": {
     "node": ">=22.6.0"
+  },
+  "dependencies": {
+    "hono": "^4.7.0",
+    "react": "^19.0.0",
+    "react-body-highlighter": "^2.0.5",
+    "react-dom": "^19.0.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.2.0",
+    "wrangler": "^4.0.0"
   }
 }

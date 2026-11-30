@@ -32,7 +32,7 @@
 > *GymBro is a web/PWA fitness intelligence platform built by a biomedical engineer for strength lifters, home/bodyweight athletes, and independent coaches. Unlike generic workout spreadsheets, GymBro runs a coupled 5-pillar physiological and biomechanical engine under the hood: (1) Body-goal muscle stimulus budgeting with automatic 20-minute consistency Rescue Mode, (2) Bayesian RIR/velocity-loss auto-regulation, (3) dual-timescale muscle-to-tendon adaptation tracking to flag silent overload divergence, (4) 2D rigid-body anthropometric lever modeling to match exercises to each user's bone proportions across gym or zero-equipment home setups, and (5) sleep/HRV readiness scaling. We monetize via freemium consumer subscriptions (GymBro Pro) and a B2B2C Coach tier.*
 
 ### Cloud Architecture & Why We Need Credits
-> *We are deploying a Next.js TypeScript PWA, managed PostgreSQL for time-series workout and physiological state tracking, serverless API endpoints for real-time biomechanical computation and billing webhooks, scheduled background jobs for weekly training/tendon analytics digests, and future cloud compute for smartphone computer-vision kinematics (pose estimation / bar velocity).*
+> *We are deploying a React TypeScript PWA backed by a portable Hono Web-Standard API, managed PostgreSQL for time-series workout and physiological state tracking, serverless API endpoints for real-time biomechanical computation and billing webhooks, scheduled background jobs for weekly training/tendon analytics digests, and future cloud compute for smartphone computer-vision kinematics (pose estimation / bar velocity).*
 
 ---
 

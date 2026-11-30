@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GymBro — Live Founder Orchestrator</title>
+  <style>
+    :root {
+      --bg: #090d14;
+      --panel: #111723;
+      --panel-2: #161e2e;
+      --border: #243047;
+      --text: #e8eef7;
+      --muted: #8a9bb5;
+      --cyan: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #111d33 0%, var(--bg) 42%);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+      max-width: 1340px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 18px;
+    }
+    .brand h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 13px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .live-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(34, 197, 94, 0.12); color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.85); } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    h2 { font-size: 15px; font-weight: 650; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+    /* Hero Orchestrator Banner */
+    .hero {
+      background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(167,139,250,0.08));
+      border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+    }
+    .hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .where-heading { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 13px; }
+    .pill-where { background: rgba(56,189,248,0.18); color: #bae6fd; padding: 4px 10px; border-radius: 8px; font-weight: 600; }
+    .pill-head { background: rgba(167,139,250,0.18); color: #ddd6fe; padding: 4px 10px; border-radius: 8px; font-weight: 600; }
+    .ready-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+    .ready-card {
+      background: rgba(11,15,24,0.85); border: 1px solid rgba(56,189,248,0.45);
+      border-radius: 11px; padding: 12px 14px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    }
+    .ready-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .ready-title { font-weight: 650; font-size: 13.5px; color: #f0f9ff; }
+    .ready-prompt {
+      font-size: 11.5px; color: #94a3b8; background: #0a0e16; border: 1px solid #1e293b;
+      border-radius: 7px; padding: 8px; max-height: 70px; overflow-y: auto;
+    }
+
+    /* Visual Flow Pipeline */
+    .flow-card { margin-bottom: 18px; overflow-x: auto; }
+    .flow-track {
+      display: grid; grid-template-columns: repeat(5, minmax(215px, 1fr)); gap: 14px; position: relative;
+    }
+    .flow-col {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 11px; padding: 11px; position: relative;
+    }
+    .flow-col.active-gate { border-color: rgba(56,189,248,0.65); box-shadow: 0 0 0 1px rgba(56,189,248,0.2); }
+    .flow-col.done-gate { border-color: rgba(34,197,94,0.45); }
+    .flow-col-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; }
+    .node {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 8px; border-radius: 8px; font-size: 12px; margin-bottom: 6px; cursor: pointer;
+      border: 1px solid transparent; transition: transform 0.12s ease;
+    }
+    .node:hover { transform: translateX(2px); }
+    .node.done { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.3); color: #bbf7d0; }
+    .node.ready { background: rgba(56,189,248,0.16); border-color: rgba(56,189,248,0.55); color: #e0f2fe; font-weight: 600; }
+    .node.blocked { background: rgba(148,163,184,0.06); border-color: rgba(148,163,184,0.16); color: var(--muted); }
+    .node-sub { font-size: 10px; opacity: 0.85; white-space: nowrap; }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 25px; font-weight: 700; margin: 5px 0 3px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+    .bar { height: 7px; background: #1e2636; border-radius: 999px; overflow: hidden; margin-top: 8px; }
+    .bar > div { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); transition: width 0.35s ease; }
+
+    .main-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; }
+    @media (max-width: 960px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(56,189,248,0.14); color: var(--cyan); font-weight: 600; }
+    .badge.green { background: rgba(34,197,94,0.15); color: #86efac; }
+    .badge.amber { background: rgba(245,158,11,0.16); color: #fcd34d; }
+    .badge.red { background: rgba(239,68,68,0.16); color: #fca5a5; }
+    .badge.purple { background: rgba(167,139,250,0.16); color: #ddd6fe; }
+
+    .thread-row {
+      padding: 10px 12px; border-radius: 9px; background: var(--panel-2);
+      border: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .thread-top { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 650; }
+    .thread-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .thread-next { font-size: 12px; color: #bae6fd; margin-top: 5px; }
+
+    .credit-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 8px 10px; background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; margin-bottom: 8px; font-size: 13px;
+    }
+    .step {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 4px; border-top: 1px solid rgba(255,255,255,0.04); font-size: 12.5px; cursor: pointer;
+    }
+    .step.done .step-text { text-decoration: line-through; color: var(--muted); }
+    .step-left { display: flex; align-items: center; gap: 8px; }
+    .step input[type="checkbox"] { accent-color: var(--green); width: 15px; height: 15px; cursor: pointer; }
+
+    select, button {
+      background: #0f1521; color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 6px 11px; font-size: 12px; cursor: pointer; font-weight: 500;
+    }
+    button.primary { background: rgba(56,189,248,0.2); border-color: rgba(56,189,248,0.55); color: #e0f2fe; font-weight: 600; }
+    button.primary:hover { background: rgba(56,189,248,0.3); }
+    button:hover { border-color: var(--cyan); }
+
+    .log-item { font-size: 11.5px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,0.05); display: flex; gap: 8px; color: #cbd5e1; }
+    .log-time { color: var(--muted); font-family: monospace; white-space: nowrap; }
+    pre {
+      background: #080b11; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font-size: 11px; color: #cbd5e1; overflow-x: auto; max-height: 145px; margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>GymBro — Live Founder Orchestrator</h1>
+      <p id="subtitle">Auto-auditing workspace every 15s • Auto-syncing docs/EXECUTION_PLAYBOOK.md • Real-time Flow Map</p>
+    </div>
+    <div class="controls">
+      <button class="primary" id="syncBtn">Audit &amp; Sync Playbook</button>
+      <button id="runTestsBtn">Run BME Tests</button>
+      <div class="live-pill"><span class="dot"></span><span id="liveStatus">Connecting...</span></div>
+    </div>
+  </header>
+
+  <!-- HERO: WHERE WE ARE NOW -> NEXT BEST MOVES -->
+  <section class="hero">
+    <div class="hero-top">
+      <div class="where-heading">
+        <span class="pill-where" id="whereNow">📍 Now: Loading...</span>
+        <span style="color:var(--muted);">→</span>
+        <span class="pill-head" id="whereHead">🎯 Heading: Loading...</span>
+      </div>
+      <span class="badge" id="schedulerMeta">Next auto-audit in --s</span>
+    </div>
+    <div class="ready-grid" id="readyNowContainer"></div>
+  </section>
+
+  <!-- VISUAL FLOW PIPELINE -->
+  <section class="card flow-card">
+    <h2>
+      <span>Visual Roadmap Flow (Click Any Node to Toggle • Green = Done, Blue = Ready Now, Dim = Waiting on Prerequisite)</span>
+      <span class="badge green" id="flowSummary">0 / 24</span>
+    </h2>
+    <div class="flow-track" id="flowTrack"></div>
+  </section>
+
+  <!-- KPI ROW -->
+  <section class="kpi-grid">
+    <div class="card">
+      <div class="kpi-label">Launch Completion</div>
+      <div class="kpi-val" id="kpiOverall">--%</div>
+      <div class="kpi-sub" id="kpiSteps">0 / 0 steps</div>
+      <div class="bar"><div id="overallBar" style="width:0%"></div></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">BME Engine Verification</div>
+      <div class="kpi-val" id="kpiTests">--</div>
+      <div class="kpi-sub" id="kpiTestTime">Waiting...</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">GitHub &amp; Repo Sync</div>
+      <div class="kpi-val" id="kpiGit">--</div>
+      <div class="kpi-sub" id="kpiGitSub">--</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Cloud Startup Credits</div>
+      <div class="kpi-val" id="kpiCredits">$0</div>
+      <div class="kpi-sub">Target: $4,000 non-dilutive</div>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <section class="card">
+        <h2><span>5 Live Threads &amp; Dynamic Next Actions</span><span class="badge green" id="skillsBadge">23 Skills</span></h2>
+        <div id="threadsContainer"></div>
+      </section>
+
+      <section class="card">
+        <h2><span>Orchestrator Activity Feed</span><span class="badge purple" id="playbookSyncBadge">Playbook synced</span></h2>
+        <div id="activityFeed"></div>
+      </section>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:18px;">
+      <section class="card">
+        <h2><span>Startup Credits Pipeline</span><span class="badge amber">$4,000 Target</span></h2>
+        <div id="creditsControls"></div>
+        <div id="creditsChecklist" style="margin-top:8px;"></div>
+      </section>
+
+      <section class="card">
+        <h2><span>Live BME Test Output</span><span class="badge" id="testBadge">idle</span></h2>
+        <pre id="testOutput">Loading...</pre>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let latestState = null;
+
+    const fmtAgo = (iso) => {
+      if (!iso) return 'not yet';
+      const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+      if (s < 60) return s + 's ago';
+      if (s < 3600) return Math.floor(s / 60) + 'm ago';
+      return Math.floor(s / 3600) + 'h ago';
+    };
+
+    async function postJson(url, body) {
+      await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    }
+
+    window.copyPrompt = async (stepId, btn) => {
+      if (!latestState) return;
+      const step = latestState.orchestrator.readyNow.find(s => s.id === stepId);
+      if (!step) return;
+      await navigator.clipboard.writeText(step.prompt);
+      const old = btn.textContent;
+      btn.textContent = 'Copied! Paste in ' + step.thread;
+      setTimeout(() => { btn.textContent = old; }, 2000);
+    };
+
+    window.toggleStep = (stepId) => postJson('/api/toggle-step', { stepId });
+    window.setCredit = (provider, status) => postJson('/api/credit-status', { provider, status });
+    window.toggleDocCheck = (relPath, lineIndex) => postJson('/api/toggle-doc-check', { relPath, lineIndex });
+
+    function updateCountdown() {
+      if (!latestState?.orchestrator?.nextAuditAt) return;
+      const rem = Math.max(0, Math.ceil((new Date(latestState.orchestrator.nextAuditAt).getTime() - Date.now()) / 1000));
+      document.getElementById('schedulerMeta').textContent = `Auto-audit every ${latestState.orchestrator.auditIntervalSec}s • next in ${rem}s`;
+    }
+    setInterval(updateCountdown, 1000);
+
+    function render(data) {
+      latestState = data;
+      document.getElementById('liveStatus').textContent = 'ORCHESTRATOR LIVE • ' + new Date(data.timestamp).toLocaleTimeString();
+      document.getElementById('whereNow').textContent = '📍 Now: ' + data.orchestrator.currentGateTitle;
+      document.getElementById('whereHead').textContent = '🎯 Heading: ' + data.orchestrator.headingGateTitle;
+      document.getElementById('flowSummary').textContent = `${data.doneSteps} / ${data.totalSteps} (${data.overallPct}%)`;
+      updateCountdown();
+
+      // Ready Now Action Cards
+      const readyEl = document.getElementById('readyNowContainer');
+      if (data.orchestrator.readyNow.length === 0) {
+        readyEl.innerHTML = '<div class="ready-card"><div class="ready-title">🎉 All planned launch steps are complete!</div></div>';
+      } else {
+        readyEl.innerHTML = data.orchestrator.readyNow.map(s => `
+          <div class="ready-card">
+            <div class="ready-top">
+              <span class="ready-title">👉 ${s.label}</span>
+              <span class="badge purple">${s.thread}</span>
+            </div>
+            <div class="ready-prompt">${s.prompt}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <button class="primary" onclick="copyPrompt('${s.id}', this)">Copy Prompt for ${s.thread}</button>
+              <button onclick="toggleStep('${s.id}')">Mark Done ✓</button>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Visual Flow Pipeline
+      document.getElementById('flowTrack').innerHTML = data.gates.map(g => {
+        const cls = g.pct === 100 ? 'done-gate' : g.readyCount > 0 ? 'active-gate' : '';
+        return `
+          <div class="flow-col ${cls}">
+            <div class="flow-col-head">
+              <span>${g.short} <span style="color:var(--muted);font-weight:500;">(${g.week})</span></span>
+              <span class="badge ${g.pct === 100 ? 'green' : g.readyCount > 0 ? '' : 'amber'}">${g.doneCount}/${g.totalCount}</span>
+            </div>
+            ${g.steps.map(s => `
+              <div class="node ${s.status}" onclick="toggleStep('${s.id}')" title="${s.label}${s.blockedBy.length ? ' (Waiting on: ' + s.blockedBy.join(', ') + ')' : ''}">
+                <span>${s.done ? '✓' : s.status === 'ready' ? '▶' : '○'} ${s.short}</span>
+                <span class="node-sub">${s.status === 'blocked' ? '← ' + s.blockedBy[0] : s.thread}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
+      // KPIs
+      document.getElementById('kpiOverall').textContent = data.overallPct + '%';
+      document.getElementById('kpiSteps').textContent = `${data.doneSteps} / ${data.totalSteps} milestones complete`;
+      document.getElementById('overallBar').style.width = data.overallPct + '%';
+
+      const t = data.tests;
+      const kpiTests = document.getElementById('kpiTests');
+      kpiTests.textContent = t.status === 'running' ? 'Running...' : `${t.passed} / ${t.passed + t.failed} PASS`;
+      kpiTests.style.color = t.status === 'pass' ? 'var(--green)' : t.status === 'fail' ? 'var(--red)' : 'var(--text)';
+      document.getElementById('kpiTestTime').textContent = t.lastRunAt ? `${t.durationMs}ms • ${fmtAgo(t.lastRunAt)}` : 'Not run yet';
+      document.getElementById('testBadge').textContent = t.status;
+      document.getElementById('testBadge').className = 'badge ' + (t.status === 'pass' ? 'green' : t.status === 'fail' ? 'red' : 'amber');
+      document.getElementById('testOutput').textContent = t.output;
+
+      const kpiGit = document.getElementById('kpiGit');
+      kpiGit.textContent = data.repo.githubConnected ? 'Connected ✓' : 'Local Only';
+      kpiGit.style.color = data.repo.githubConnected ? 'var(--green)' : 'var(--amber)';
+      document.getElementById('kpiGitSub').textContent = `${data.repo.branch} @ ${data.repo.commitHash} • ${data.repo.uncommittedCount} uncommitted`;
+      document.getElementById('skillsBadge').textContent = `${data.repo.skillsCount} Skills Active`;
+
+      document.getElementById('kpiCredits').textContent = '$' + data.credits.approvedUsd.toLocaleString();
+      document.getElementById('kpiCredits').style.color = data.credits.approvedUsd > 0 ? 'var(--green)' : 'var(--text)';
+
+      // Threads
+      document.getElementById('threadsContainer').innerHTML = data.threads.map(th => `
+        <div class="thread-row">
+          <div class="thread-top">
+            <span>${th.name}</span>
+            <span class="badge ${th.nextAction.startsWith('READY NOW') ? '' : 'green'}">${th.checksTotal ? th.checksDone + '/' + th.checksTotal + ' checks' : 'synced'}</span>
+          </div>
+          <div class="thread-meta">${th.doc} • updated ${fmtAgo(th.updatedAt)}</div>
+          <div class="thread-next">${th.nextAction}</div>
+        </div>
+      `).join('');
+
+      // Activity Feed
+      document.getElementById('playbookSyncBadge').textContent = data.orchestrator.lastPlaybookSyncAt
+        ? 'Playbook synced ' + fmtAgo(data.orchestrator.lastPlaybookSyncAt)
+        : 'Auto-sync active';
+      document.getElementById('activityFeed').innerHTML = (data.orchestrator.activityLog || []).map(ev => `
+        <div class="log-item">
+          <span class="log-time">${new Date(ev.time).toLocaleTimeString()}</span>
+          <span class="badge ${ev.kind === 'sync' ? 'green' : ev.kind === 'test' ? 'purple' : ''}">${ev.kind}</span>
+          <span>${ev.message}</span>
+        </div>
+      `).join('');
+
+      // Credits
+      const providers = [
+        { key: 'microsoft', label: 'Microsoft Founders Hub ($1,000 L1)' },
+        { key: 'aws', label: 'AWS Activate Founders ($1,000)' },
+        { key: 'google', label: 'Google Cloud Start ($2,000)' },
+      ];
+      document.getElementById('creditsControls').innerHTML = providers.map(p => {
+        const val = data.credits.status[p.key];
+        return `
+          <div class="credit-row">
+            <span>${p.label}</span>
+            <select onchange="setCredit('${p.key}', this.value)">
+              <option value="not_started" ${val === 'not_started' ? 'selected' : ''}>Not Started</option>
+              <option value="applied" ${val === 'applied' ? 'selected' : ''}>Applied</option>
+              <option value="approved" ${val === 'approved' ? 'selected' : ''}>Approved ✓</option>
+            </select>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('creditsChecklist').innerHTML = data.credits.checklist.items.map(it => `
+        <label class="step ${it.done ? 'done' : ''}">
+          <span class="step-left">
+            <input type="checkbox" ${it.done ? 'checked' : ''} onchange="toggleDocCheck('docs/startup-credits.md', ${it.lineIndex})" />
+            <span class="step-text">${it.text}</span>
+          </span>
+        </label>
+      `).join('');
+    }
+
+    document.getElementById('runTestsBtn').addEventListener('click', () => postJson('/api/run-tests', {}));
+    document.getElementById('syncBtn').addEventListener('click', () => postJson('/api/sync-playbook', {}));
+
+    const es = new EventSource('/api/events');
+    es.onmessage = (ev) => render(JSON.parse(ev.data));
+    es.onerror = () => { document.getElementById('liveStatus').textContent = 'Reconnecting...'; };
+  </script>
+</body>
+</html>

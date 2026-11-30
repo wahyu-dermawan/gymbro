@@ -1,0 +1,17 @@
+{
+  "name": "GymBro — Body-Goal Blueprint",
+  "short_name": "GymBro",
+  "description": "15-second body-goal muscle roadmap, bone-matched exercise swaps, and 20-minute Rescue Mode.",
+  "start_url": "/blueprint",
+  "display": "standalone",
+  "background_color": "#F7F6F2",
+  "theme_color": "#F7F6F2",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

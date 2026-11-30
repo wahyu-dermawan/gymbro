@@ -4,11 +4,13 @@ import { describe, it } from 'node:test';
 import {
   GymBroEngine,
   analyzeAnthropometry,
+  anthropometryFromFeel,
   createInitialRirCalibration,
   estimate1RM,
   estimateVelocityLossPct,
   evaluateReadiness,
   evaluateSet,
+  getSquatPose,
   parseNotepadLine,
   recommendNextSet,
   type UserProfile,
@@ -346,5 +348,22 @@ describe('Pillar 0: Body Goals, Movement-to-Goal Impact & Consistency Engine', (
     const ids = rescue.recommendedMovements.map((m) => m.exerciseId);
     assert.ok(ids.includes('pike_push_up') || ids.includes('inverted_row') || ids.includes('push_up'));
     assert.ok(!ids.includes('safety_bar_squat') && !ids.includes('lateral_raise'));
+  });
+
+  it('maps 1-tap zero-tape-measure squat feel into distinct Pillar 3 profiles and consistent SquatPose geometry', () => {
+    const forward = analyzeAnthropometry(anthropometryFromFeel('forward_lean', 178));
+    const balanced = analyzeAnthropometry(anthropometryFromFeel('balanced', 178));
+    const upright = analyzeAnthropometry(anthropometryFromFeel('upright', 178));
+
+    assert.equal(forward.squat.recommendedStance, 'wide');
+    assert.equal(forward.squat.recommendedBarPlacement, 'low_bar');
+    assert.ok(forward.squat.hipToKneeMomentRatio > balanced.squat.hipToKneeMomentRatio);
+    assert.ok(balanced.squat.hipToKneeMomentRatio > upright.squat.hipToKneeMomentRatio);
+    assert.equal(upright.squat.recommendedStance, 'narrow');
+
+    const pose = getSquatPose(anthropometryFromFeel('forward_lean', 178));
+    assert.equal(pose.hipToKneeRatio, forward.squat.hipToKneeMomentRatio);
+    assert.equal(pose.trunkLeanDeg, forward.squat.estimatedTrunkLeanDeg);
+    assert.ok(pose.hipMomentArmCm > pose.kneeMomentArmCm);
   });
 });

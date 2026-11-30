@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-bg: #f7f6f2;
+  --color-surface: #ffffff;
+  --color-surface-raised: #f2f1ec;
+  --color-border: #e4e2dc;
+  --color-fg: #141413;
+  --color-fg-muted: #5f5d57;
+  --color-primary: #141413;
+  --color-on-primary: #ffffff;
+  --color-success: #2f7d4f;
+
+  --muscle-primary: #b4471a;
+  --muscle-secondary: #1f4fd1;
+  --anatomy-base: #efece6;
+  --anatomy-stroke: #141413;
+
+  --radius-btn: 8px;
+  --radius-card-sm: 12px;
+  --radius-card-lg: 16px;
+  --radius-pill: 9999px;
+  --touch-min: 44px;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+    min-height: 100dvh;
+  }
+
+  button,
+  a,
+  input {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Override react-body-highlighter SVG stroke crispness for Swiss editorial aesthetic */
+.gymbro-anatomy-stage svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.gymbro-anatomy-stage svg polygon {
+  stroke: #ffffff;
+  stroke-width: 0.75;
+  stroke-linejoin: round;
+  transition: fill 180ms ease;
+}
